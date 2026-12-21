@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Generate sample data and train smoke model
+        run: |
+          python -m src.generate_data
+          python -c "import pandas as pd; from src.train import train_and_tune; train_and_tune(pd.read_parquet('data/orders_train.parquet').head(400))"
+
+      - name: Build Docker image
+        run: docker build -t eta-delivery-mlops:ci .
